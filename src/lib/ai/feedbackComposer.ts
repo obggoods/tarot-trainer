@@ -15,7 +15,7 @@ export function composeFeedback({ card, meaning, question, analysis, graph, trad
   const path = nonEmpty(graph.reasoningPath).slice(0, 5);
   const missingChecks = checks.filter((check) => !includesLoose(userAnswer, check));
   const missingSecondary = graph.secondaryConcepts.map((concept) => concept.name_ko).filter((concept) => !includesLoose(userAnswer, concept));
-  const interpretationGraph = buildInterpretationGraph({ card, meaning, question, analysis, graph, checks });
+  const interpretationGraph = buildInterpretationGraph({ card, meaning, question, analysis, graph });
 
   const strengths = dedupeSentences([
     userAnswer.trim().length >= 30
@@ -55,8 +55,7 @@ function buildInterpretationGraph({
   question,
   analysis,
   graph,
-  checks,
-}: Pick<ComposeFeedbackInput, "card" | "meaning" | "question" | "analysis" | "graph"> & { checks: string[] }): EvaluationResult["interpretation_graph"] {
+}: Pick<ComposeFeedbackInput, "card" | "meaning" | "question" | "analysis" | "graph">): EvaluationResult["interpretation_graph"] {
   const selectedMeanings = nonEmpty(graph.primaryConcepts.map((concept) => concept.name_ko)).slice(0, 4);
   const secondaryMeanings = nonEmpty(graph.secondaryConcepts.map((concept) => concept.name_ko)).slice(0, 3);
   const traditionalMeanings = dedupeKeywords([...meaning.must_include, ...meaning.keywords, ...selectedMeanings, ...secondaryMeanings]).slice(0, 7);
@@ -103,8 +102,8 @@ function buildMissedKeyPoints(missingChecks: string[], missingSecondary: string[
 }
 
 function buildStructuredTraditionalCorrection(graph: EvaluationResult["interpretation_graph"], llmCorrection: string) {
+  if (llmCorrection.trim()) return llmCorrection;
   const selectedText = graph.selected_meanings.slice(0, 3).join(", ");
-  void llmCorrection;
   return joinSentences([
     `이 질문의 답은 ${selectedText}${objectParticle(selectedText)} 중심으로 잡는 것이 좋습니다.`,
     `${graph.card} ${orientationText(graph.orientation)}은 ${graph.traditional_meanings.slice(0, 4).join(", ")}의 흐름으로 그 선택을 뒷받침합니다.`,

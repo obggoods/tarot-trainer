@@ -17,6 +17,10 @@ export type TarotCategory =
 
 export type TarotDifficulty = "beginner" | "intermediate" | "advanced" | "practice";
 
+export type TarotQuestionType = "current_state" | "flow" | "strength" | "caution" | "advice" | "relationship" | "business" | "money" | "action";
+export type TarotQuestionStatus = "draft" | "reviewed" | "approved";
+export type TarotQuestionSource = "generated" | "manual";
+
 export type ConsultationPersona = {
   age: string;
   background: string;
@@ -125,11 +129,36 @@ export type TarotQuestion = {
   category: TarotCategory;
   question: string;
   persona: ConsultationPersona;
+  hints?: {
+    focus: string;
+    traditionalClue: string;
+    applicationGuide: string;
+  };
+  /** Generation role; `category` remains the existing consultation domain. */
+  question_type?: TarotQuestionType;
+  status?: TarotQuestionStatus;
+  source?: TarotQuestionSource;
+};
+
+export type EvaluationCriterion = "traditionalMeaning" | "questionApplication" | "reasoning" | "certaintyControl" | "clarity";
+
+export type EvaluationDeduction = {
+  criterion: EvaluationCriterion;
+  points: number;
+  quote: string;
+  reason: string;
+  knowledgeQuote: string | null;
+};
+
+export type EvaluationAssessment = {
+  rubric: Record<EvaluationCriterion, number>;
+  deductions: EvaluationDeduction[];
 };
 
 export type EvaluationResult = {
   score: number;
   grade: "correct" | "partial" | "incorrect";
+  assessment?: EvaluationAssessment;
   rubric: {
     traditionalMeaning: number;
     questionApplication: number;

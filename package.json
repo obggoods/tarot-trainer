@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"npm:dev:server\" \"npm:dev:client\"",
+    "dev": "npm run dev:client",
     "dev:client": "vite --host 127.0.0.1 --port 5175 --strictPort",
     "dev:server": "tsx watch server/index.ts",
     "download-cards": "tsx scripts/download-rider-waite.ts",
@@ -15,6 +15,9 @@
     "validate:graph": "tsx scripts/validate-concept-graph.ts",
     "validate:thinking": "tsx scripts/validate-thinking-guides.ts",
     "validate:tarot": "tsx scripts/validate-tarot-meanings.ts",
+    "validate:questions": "tsx scripts/validate-tarot-questions.ts",
+    "test:practice": "node --import tsx --test scripts/test-practice.ts",
+    "generate:questions": "tsx scripts/generate-tarot-questions.ts",
     "test:ai-quality": "tsx scripts/test-ai-quality.ts",
     "test:ai-regression": "tsx scripts/test-ai-regression.ts",
     "test:graph-only": "tsx scripts/test-graph-only.ts",
@@ -25,6 +28,7 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
+    "@google/genai": "^2.17.0",
     "@hono/node-server": "^1.13.8",
     "@supabase/supabase-js": "^2.48.1",
     "class-variance-authority": "^0.7.1",

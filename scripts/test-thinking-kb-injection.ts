@@ -4,13 +4,13 @@ import dotenv from "dotenv";
 import { composeAnalysisFromGraph } from "../src/lib/ai/analysisComposer";
 import { buildAnalysisPrompt } from "../src/lib/ai/prompt/analysisPrompt";
 import { buildCorrectionPrompt } from "../src/lib/ai/prompt/correctionPrompt";
-import { parseCorrectionJson } from "../src/lib/ai/validation";
+import { parseCompactEvaluationJson } from "../src/lib/ai/validation";
 import { resolveConceptGraph } from "../src/lib/tarot/conceptGraphResolver";
 import { getCard, getCardMeaning } from "../src/lib/tarot/getCard";
 import { buildThinkingGuide, formatThinkingGuideForPrompt } from "../src/lib/tarot/thinking/buildThinkingGuide";
 import { hasThinkingGuide } from "../src/lib/tarot/thinking/getThinkingGuide";
 import { rawMeaningsByCardId } from "../src/data/tarot/meanings/allMeanings";
-import type { AnalysisResult, EvaluationInput } from "../src/lib/ai/types";
+import type { EvaluationInput } from "../src/lib/ai/types";
 import type { TarotCategory, TarotQuestion } from "../src/types/tarot";
 
 dotenv.config({ path: ".env.local" });
@@ -242,16 +242,16 @@ async function runLiveDeepSeek(prompt: string, cardName: string): Promise<CaseRe
 
     const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
     const content = payload.choices?.[0]?.message?.content ?? "";
-    const correction = parseCorrectionJson(content);
-    const text = correction?.traditional_correction ?? content;
+    const compactEvaluation = parseCompactEvaluationJson(content);
+    const text = compactEvaluation?.traditionalReading ?? content;
     const startsQuestionFirst = startsWithQuestionFirst(text);
     const cardFirstPattern = hasCardFirstPattern(text, cardName);
 
     return {
-      status: correction && startsQuestionFirst && !cardFirstPattern ? "PASS" : "WARNING",
+      status: compactEvaluation && startsQuestionFirst && !cardFirstPattern ? "PASS" : "WARNING",
       startsQuestionFirst,
       cardFirstPattern,
-      parsed: Boolean(correction),
+      parsed: Boolean(compactEvaluation),
       excerpt: excerpt(text),
     };
   } catch (error) {
@@ -261,16 +261,14 @@ async function runLiveDeepSeek(prompt: string, cardName: string): Promise<CaseRe
 
 function hasQuestionFirstRules(prompt: string) {
   return [
-    "Never start by explaining the card.",
-    "Always answer the question first.",
-    "Start with what this question is really asking.",
-    "Use the card only as evidence",
-    "Teach why this meaning is selected for this question.",
+    "Evaluate the user's answer before explaining the card.",
+    "traditionalReading: write three to five sentences that answer the question directly",
+    "Do not copy graph wording.",
   ].every((rule) => prompt.includes(rule));
 }
 
 function hasInjectedThinkingSection(prompt: string) {
-  return /^\[THINKING GUIDE\]\nUse this compact guide/m.test(prompt);
+  return /^\[THINKING GUIDE\]\nUse this guide only as background/m.test(prompt);
 }
 
 function startsWithQuestionFirst(text: string) {

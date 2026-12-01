@@ -5,9 +5,9 @@ This report checks whether the initial Tarot Thinking Knowledge Base is injected
 ## Summary
 
 - Test cases: 10
-- PASS: 10
+- PASS: 0
 - WARNING: 0
-- FAIL: 0
+- FAIL: 10
 - Live DeepSeek sampling: skipped
 
 ## What Was Checked
@@ -23,16 +23,16 @@ This report checks whether the initial Tarot Thinking Knowledge Base is injected
 
 | Case | Status | Prompt Injection | Graph Payload | DeepSeek | Issues |
 | --- | --- | --- | --- | --- | --- |
-| Fool upright / love advice | PASS | correction, analysis, selectedLogic | PASS / path 4 / checks 10 | SKIPPED | - |
-| Fool reversed / money warning | PASS | correction, analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | - |
-| Magician upright / career advice | PASS | correction, analysis, selectedLogic | PASS / path 6 / checks 10 | SKIPPED | - |
-| Magician reversed / reunion obstacle | PASS | correction, analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | - |
-| Wheel upright / health warning | PASS | correction, analysis, selectedLogic | PASS / path 6 / checks 10 | SKIPPED | - |
-| Wheel reversed / career advice | PASS | correction, analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | - |
-| Two of Cups upright / relationship check | PASS | correction, analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | - |
-| Two of Cups reversed / love current | PASS | correction, analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | - |
-| Nine of Wands upright / reunion obstacle | PASS | correction, analysis, selectedLogic | PASS / path 6 / checks 10 | SKIPPED | - |
-| Nine of Wands reversed / health warning | PASS | correction, analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | - |
+| Fool upright / love advice | FAIL | correction, missing analysis, selectedLogic | PASS / path 4 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Fool reversed / money warning | FAIL | correction, missing analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Magician upright / career advice | FAIL | correction, missing analysis, selectedLogic | PASS / path 6 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Magician reversed / reunion obstacle | FAIL | correction, missing analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Wheel upright / health warning | FAIL | correction, missing analysis, selectedLogic | PASS / path 6 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Wheel reversed / career advice | FAIL | correction, missing analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Two of Cups upright / relationship check | FAIL | correction, missing analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Two of Cups reversed / love current | FAIL | correction, missing analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Nine of Wands upright / reunion obstacle | FAIL | correction, missing analysis, selectedLogic | PASS / path 6 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
+| Nine of Wands reversed / health warning | FAIL | correction, missing analysis, selectedLogic | PASS / path 5 / checks 10 | SKIPPED | Analysis prompt does not include [THINKING GUIDE]. |
 
 ## Coverage Control
 

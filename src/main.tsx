@@ -1,11 +1,24 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import { registerSW } from "virtual:pwa-register";
+import App from "./PracticeApp";
 import "./index.css";
 
 if (import.meta.env.DEV && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     void clearDevelopmentServiceWorkers();
+  });
+}
+
+if (import.meta.env.PROD) {
+  registerSW({
+    onRegisteredSW(_url, registration) {
+      if (!registration) return;
+      // An installed app can stay open between releases.
+      window.addEventListener("focus", () => {
+        if (navigator.onLine) void registration.update().catch(() => {});
+      });
+    },
   });
 }
 

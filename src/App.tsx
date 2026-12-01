@@ -12,16 +12,17 @@ import {
 import { Button } from "./components/ui/button";
 import { Card } from "./components/ui/card";
 import { TarotCardImage } from "./components/TarotCardImage";
-import { getRandomTarotQuestion } from "./data/tarotQuestions";
+import { getRandomTarotQuestion, tarotQuestions } from "./data/tarotQuestions";
+import { loadRecentQuestionIds, saveRecentQuestionId } from "./lib/storage/recentQuestions";
 import { evaluateAnswer } from "./lib/ai/evaluateAnswer";
+import type { AiTokenUsage, PromptSectionProfile } from "./lib/ai/tokenUsage";
+import type { AiProvider, CompactEvaluation } from "./lib/ai/types";
 import { sanitizeInlineText, sanitizeList, sanitizeText } from "./lib/ai/evaluationSanitizer";
 import { loadWrongNotes, saveWrongNote } from "./lib/storage/wrongNotes";
 import { resolveConceptGraph, type ConceptGraphResolution } from "./lib/tarot/conceptGraphResolver";
 import { getCard, getCardMeaning } from "./lib/tarot/getCard";
-import { composeHintInterpretation, composePositionHint, composeReflectionQuestions, composeTraditionalHint } from "./lib/tarot/hintComposer";
-import { getTrainingHint } from "./lib/tarot/trainingHints";
+import { composeLearningHints } from "./lib/tarot/hintComposer";
 import type {
-  CardOrientationMeaning,
   EvaluationResult,
   TarotCard,
   TarotCategory,
@@ -132,13 +133,18 @@ const debugSampleCases: Array<{ label: string; question: TarotQuestion }> = [
 ];
 
 function App() {
-  const [question, setQuestion] = useState<TarotQuestion>(() => getRandomTarotQuestion());
+  const [question, setQuestion] = useState<TarotQuestion>(() => getRandomTarotQuestion(loadRecentQuestionIds()) ?? debugSampleCases[0].question);
   const [answer, setAnswer] = useState("");
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
+    const [compactEvaluation, setCompactEvaluation] = useState<CompactEvaluation | null>(null);
+    const [evaluationError, setEvaluationError] = useState<string | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<AiProvider>("gemini");
+  const [aiUsage, setAiUsage] = useState<AiTokenUsage | null>(null);
+  const [promptProfile, setPromptProfile] = useState<PromptSectionProfile | null>(null);
   const [wrongNotes, setWrongNotes] = useState<WrongNote[]>([]);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [hintLevel, setHintLevel] = useState(0);
-  const [viewedAnswer, setViewedAnswer] = useState(false);
+  const viewedAnswer = false;
 
   const answerLength = answer.trim().length;
   const canSubmit = useMemo(() => answerLength >= 20 && !isEvaluating, [answerLength, isEvaluating]);
@@ -177,38 +183,50 @@ function App() {
 
     setIsEvaluating(true);
     setEvaluation(null);
+    setCompactEvaluation(null);
+    setEvaluationError(null);
 
     try {
       await new Promise((resolve) => window.setTimeout(resolve, 350));
-      const nextEvaluation = await evaluateAnswer({
+      const result = await evaluateAnswer({
         card,
         meaning,
         question,
         userAnswer: answer.trim(),
-      });
-      const note = saveWrongNote(question, answer.trim(), nextEvaluation, viewedAnswer);
-      setEvaluation(nextEvaluation);
+      }, import.meta.env.DEV ? selectedProvider : undefined);
+      const note = saveWrongNote(question, answer.trim(), result.evaluation, viewedAnswer);
+      setEvaluation(result.evaluation);
+      setCompactEvaluation(result.compactEvaluation);
+      setAiUsage(result.usage);
+      setPromptProfile(result.promptProfile);
       setWrongNotes((notes) => [note, ...notes]);
+    } catch {
+      setEvaluation(null);
+      setCompactEvaluation(null);
+      setAiUsage(null);
+      setPromptProfile(null);
+      setEvaluationError("AI 평가에 실패했습니다. 같은 답변으로 다시 시도해 주세요.");
     } finally {
       setIsEvaluating(false);
     }
   }
 
   function loadNextQuestion() {
-    setQuestion((currentQuestion) => getRandomTarotQuestion(currentQuestion.question_id));
+    saveRecentQuestionId(question.question_id, tarotQuestions.map((item) => item.question_id));
+    setQuestion(getRandomTarotQuestion(loadRecentQuestionIds()) ?? question);
     setAnswer("");
     setEvaluation(null);
+    setCompactEvaluation(null);
+    setEvaluationError(null);
+    setAiUsage(null);
+    setPromptProfile(null);
     setIsEvaluating(false);
     setHintLevel(0);
-    setViewedAnswer(false);
   }
 
   function showNextHint() {
     setHintLevel((level) => {
       const nextLevel = Math.min(3, level + 1);
-      if (nextLevel === 3) {
-        setViewedAnswer(true);
-      }
       return nextLevel;
     });
   }
@@ -244,17 +262,23 @@ function App() {
             question={question}
             card={card}
             meaning={meaning}
+            selectedProvider={selectedProvider}
             onAnswerChange={setAnswer}
+            onProviderChange={setSelectedProvider}
             onSubmit={handleSubmit}
             onShowHint={showNextHint}
           />
           <ResultPanel
             evaluation={evaluation}
+              compactEvaluation={compactEvaluation}
+              evaluationError={evaluationError}
             isEvaluating={isEvaluating}
             onNext={loadNextQuestion}
             question={question}
             userAnswer={answer}
             viewedAnswer={viewedAnswer}
+            aiUsage={aiUsage}
+            promptProfile={promptProfile}
           />
         </section>
 
@@ -324,7 +348,9 @@ function AnswerPanel({
   question,
   card,
   meaning,
+  selectedProvider,
   onAnswerChange,
+  onProviderChange,
   onSubmit,
   onShowHint,
 }: {
@@ -336,8 +362,10 @@ function AnswerPanel({
   viewedAnswer: boolean;
   question: TarotQuestion;
   card: TarotCard;
-  meaning: CardOrientationMeaning;
+  meaning: ReturnType<typeof getCardMeaning>;
+  selectedProvider: AiProvider;
   onAnswerChange: (value: string) => void;
+  onProviderChange: (provider: AiProvider) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onShowHint: () => void;
 }) {
@@ -354,10 +382,12 @@ function AnswerPanel({
       </div>
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <Button type="button" variant="secondary" onClick={onShowHint} disabled={isEvaluating || hintLevel >= 3}>
-          <Lightbulb size={16} />
-          {hintLevel === 0 ? "모르겠어요" : hintLevel === 1 ? "질문 위치 적용 보기" : hintLevel === 2 ? "정통해석 보기" : "정통해석 확인됨"}
-        </Button>
+          {hintLevel < 3 ? (
+            <Button type="button" variant="secondary" onClick={onShowHint} disabled={isEvaluating}>
+              <Lightbulb size={16} />
+              {hintLevel === 0 ? "힌트 1 보기" : hintLevel === 1 ? "다음 힌트 보기" : "마지막 힌트 보기"}
+            </Button>
+          ) : null}
         {viewedAnswer ? (
           <span className="w-fit rounded-md border border-[#c8872f]/30 bg-[#c8872f]/10 px-3 py-2 text-sm font-semibold text-[#8a5a19]">
             참고 풀이 확인됨
@@ -368,6 +398,21 @@ function AnswerPanel({
       <HintPanel hintLevel={hintLevel} question={question} card={card} meaning={meaning} />
 
       <form className="mt-3 flex flex-col" onSubmit={onSubmit}>
+        {import.meta.env.DEV ? (
+          <label className="mb-3 flex w-fit items-center gap-2 text-sm font-semibold text-stone-600">
+            개발용 모델
+            <select
+              className="rounded-md border border-stone-300 bg-stone-50 px-3 py-2 text-night"
+              value={selectedProvider}
+              onChange={(event) => onProviderChange(event.target.value as AiProvider)}
+              disabled={isEvaluating}
+            >
+              <option value="gemini">Gemini</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="openai">OpenAI</option>
+            </select>
+          </label>
+        ) : null}
         <textarea
           className="trainer-answer-textarea resize-none overflow-y-auto rounded-md border border-stone-300 bg-stone-50/60 p-4 text-base leading-7 outline-none transition placeholder:text-stone-400 focus:border-night focus:ring-4 focus:ring-night/10"
           placeholder="카드의 핵심 의미, 질문 맥락, 상담 표현, 현실적인 조언을 함께 작성해 보세요."
@@ -430,6 +475,8 @@ function DebugPanel({
   );
 }
 
+void DebugPanel;
+
 function HintPanel({
   hintLevel,
   question,
@@ -439,64 +486,14 @@ function HintPanel({
   hintLevel: number;
   question: TarotQuestion;
   card: TarotCard;
-  meaning: CardOrientationMeaning;
+  meaning: ReturnType<typeof getCardMeaning>;
 }) {
   if (hintLevel === 0) return null;
-
-  const trainingHint = getTrainingHint(question, meaning);
-  const graphPayload = resolveConceptGraph({
-    cardId: question.card_id,
-    orientation: question.orientation,
-    category: question.category,
-    position: question.position,
-  });
-  const contextText = getQuestionContextText(question, card);
-  const hintKeywords = trainingHint?.hint_keywords ?? (meaning.must_include.length > 0 ? meaning.must_include : meaning.keywords);
-  const hintInterpretation = composeHintInterpretation({ question, card, meaning });
-  const positionHintBody = composePositionHint({ question, card, meaning }) || trainingHint?.hint_body || contextText;
-  const traditionalHintBody = composeTraditionalHint({ question, card, meaning });
-  const reflectionQuestions = composeReflectionQuestions({ question, card, meaning });
+  const hints = composeLearningHints({ question, card, meaning });
 
   return (
     <section className="mt-3 grid gap-3 rounded-md border border-stone-200 bg-stone-50 p-4">
-      <div>
-        <p className="text-sm font-semibold text-stone-500">힌트 {hintLevel}/3</p>
-        <h3 className="mt-1 font-semibold text-stone-950">
-          {hintLevel === 1 ? "핵심 키워드" : hintLevel === 2 ? "질문 위치 적용" : "정통해석"}
-        </h3>
-      </div>
-
-      {hintLevel >= 1 ? (
-        <div className="flex flex-wrap gap-2">
-          {hintKeywords.map((keyword) => (
-            <span className="rounded-md border border-stone-200 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700" key={keyword}>
-              {keyword}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      {hintLevel >= 2 ? (
-        <ResultSection title={trainingHint?.hint_title ?? `${question.position}에서 보기`} tone="plain">
-          {trainingHint?.answer_seed ? `${positionHintBody}\n\n답변에 바로 쓸 표현: ${trainingHint.answer_seed}` : positionHintBody}
-        </ResultSection>
-      ) : null}
-
-      {hintLevel >= 3 ? (
-        <ResultSection title={`${card.meta.name_ko} ${orientationLabel[question.orientation]} 정통 의미`} tone="plain">
-          {traditionalHintBody}
-        </ResultSection>
-      ) : null}
-
-      {hintLevel >= 2 ? <GraphLearningSection graph={graphPayload} interpretationGraph={hintInterpretation} defaultOpen={hintLevel >= 3} /> : null}
-
-      {hintLevel >= 3 ? (
-        <ResultSection title="왜 이렇게 읽는가?" tone="plain">
-          {hintInterpretation.reasoning_bridge}
-        </ResultSection>
-      ) : null}
-
-      {hintLevel >= 3 ? <ReflectionQuestionsSection questions={reflectionQuestions} /> : null}
+      {hints.slice(0, hintLevel).map((hint, index) => <ResultSection key={hint} title={`힌트 ${index + 1}/3`} tone="plain">{hint}</ResultSection>)}
     </section>
   );
 }
@@ -538,6 +535,9 @@ function getQuestionContextText(question: TarotQuestion, card: TarotCard) {
 
   return "";
 }
+
+void ReflectionQuestionsSection;
+void getQuestionContextText;
 
 function GraphLearningSection({
   graph,
@@ -657,18 +657,26 @@ function GraphFlowStep({ index, label, value, isLast = false }: { index: number;
 
 function ResultPanel({
   evaluation,
+  compactEvaluation,
+  evaluationError,
   isEvaluating,
   onNext,
   question,
   userAnswer,
   viewedAnswer,
+  aiUsage,
+  promptProfile,
 }: {
   evaluation: EvaluationResult | null;
+  compactEvaluation: CompactEvaluation | null;
+  evaluationError: string | null;
   isEvaluating: boolean;
   onNext: () => void;
   question: TarotQuestion;
   userAnswer: string;
   viewedAnswer: boolean;
+  aiUsage: AiTokenUsage | null;
+  promptProfile: PromptSectionProfile | null;
 }) {
   if (isEvaluating) {
     return (
@@ -683,7 +691,19 @@ function ResultPanel({
     );
   }
 
-  if (!evaluation) {
+  if (evaluationError) {
+    return (
+      <Card className="flex min-h-[360px] items-center justify-center p-6 text-center">
+        <div>
+          <p className="text-xl font-semibold">AI 평가를 완료하지 못했습니다</p>
+          <p className="mt-2 text-stone-600">{evaluationError}</p>
+          <p className="mt-2 text-sm text-stone-500">AI 피드백 버튼으로 재시도할 수 있습니다.</p>
+        </div>
+      </Card>
+    );
+  }
+
+  if (!evaluation || !compactEvaluation || !aiUsage?.provider) {
     return (
       <Card className="flex min-h-[360px] items-center justify-center p-6 text-center">
         <div>
@@ -697,6 +717,8 @@ function ResultPanel({
     );
   }
 
+  const legacyEvaluation = evaluation as EvaluationResult;
+  const showLegacyFeedback = false;
   const graphPayload = resolveConceptGraph({
     cardId: question.card_id,
     orientation: question.orientation,
@@ -728,6 +750,14 @@ function ResultPanel({
       </div>
 
       <div className="grid gap-4 p-5">
+        {import.meta.env.DEV ? <AiUsagePanel usage={aiUsage} profile={promptProfile} /> : null}
+        <ResultSection title="맞게 본 점" tone="good" preserveText={!!evaluation.assessment}>{compactEvaluation.strengths}</ResultSection>
+        <ResultSection title="보완할 점" tone="plain" preserveText={!!evaluation.assessment}>{compactEvaluation.improvements}</ResultSection>
+        <ResultSection title="정통 해석" tone="plain" preserveText={!!evaluation.assessment}>{compactEvaluation.traditionalReading}</ResultSection>
+        <ResultSection title="개선된 답변" tone="good" preserveText={!!evaluation.assessment}>{compactEvaluation.improvedAnswer}</ResultSection>
+        {showLegacyFeedback ? (() => {
+          const evaluation = legacyEvaluation;
+          return <>
         <GraphLearningSection graph={graphPayload} interpretationGraph={evaluation.interpretation_graph} defaultOpen />
 
         <ResultSection title="왜 이렇게 읽는가?" tone="plain">
@@ -758,12 +788,28 @@ function ResultPanel({
 
         <FeedbackList title="핵심 놓친 포인트" items={evaluation.missed_key_points} tone="plain" emptyText="비교할 핵심 포인트가 없습니다." />
 
+          </>;
+        })() : null}
         <Button type="button" onClick={onNext}>
           다음 문제
         </Button>
       </div>
     </Card>
   );
+}
+
+function AiUsagePanel({ usage, profile }: { usage: AiTokenUsage | null; profile: PromptSectionProfile | null }) {
+  const rows = profile ? Object.entries(profile) : [];
+  return <details className="rounded-md border border-night/15 bg-night/5 p-4">
+    <summary className="cursor-pointer text-sm font-semibold text-night">AI usage (development)</summary>
+    <div className="mt-3 grid gap-2 text-sm">
+      <div>Provider: {usage?.provider ?? "미제공"} · Model: {usage?.model ?? "미제공"}</div>
+      <div>API actual: input {usage?.inputTokens ?? "미제공"}, output {usage?.outputTokens ?? "미제공"}, total {usage?.totalTokens ?? "미제공"}</div>
+      <div>Cached input: {usage?.cachedInputTokens ?? "미제공"} · Reasoning: {usage?.reasoningTokens ?? "미제공"}</div>
+      <p className="font-semibold">Prompt sections (estimate: chars ÷ 3; comparison only)</p>
+      {rows.map(([name, value]) => <div key={name}>{name}: {value.chars} chars / {value.estimatedTokens} tokens</div>)}
+    </div>
+  </details>;
 }
 
 function ScoreSummary({ evaluation }: { evaluation: EvaluationResult }) {
@@ -806,20 +852,22 @@ function ResultSection({
   title,
   children,
   tone,
+  preserveText = false,
 }: {
   title: string;
   children: string;
   tone: "good" | "plain";
+  preserveText?: boolean;
 }) {
-  const safeChildren = sanitizeText(children);
-  if (!safeChildren) return null;
+  const content = preserveText ? children : sanitizeText(children);
+  if (!content) return null;
 
   const className = tone === "good" ? "border-moss/30 bg-moss/10" : "border-stone-200 bg-stone-50";
 
   return (
     <section className={`rounded-md border p-4 ${className}`}>
       <h3 className="font-semibold">{title}</h3>
-      <p className="mt-3 whitespace-pre-wrap leading-8 text-stone-700">{safeChildren}</p>
+      <p className="mt-3 whitespace-pre-wrap leading-8 text-stone-700">{content}</p>
     </section>
   );
 }
@@ -910,7 +958,7 @@ function WrongNoteCard({ note }: { note: WrongNote }) {
         </div>
         <div>
           <dt className="font-semibold text-stone-950">오답노트</dt>
-          <dd className="mt-1 whitespace-pre-wrap">{sanitizeText(note.evaluation.wrong_note)}</dd>
+          <dd className="mt-1 whitespace-pre-wrap">{note.evaluation.assessment ? note.evaluation.wrong_note : sanitizeText(note.evaluation.wrong_note)}</dd>
         </div>
       </dl>
     </article>

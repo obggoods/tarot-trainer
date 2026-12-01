@@ -1,6 +1,6 @@
 # Tarot Trainer
 
-AI 기반 타로 정통해석 리딩 연습 웹앱 MVP입니다.
+Rider–Waite–Smith 타로 리딩을 직접 작성하는 개인용 연습 앱입니다. 문제를 생성하고 카드를 뽑아 리딩을 작성한 뒤, 평가용 텍스트를 복사해 ChatGPT에 붙여넣을 수 있습니다. 리딩과 평가 지침은 브라우저에 저장됩니다.
 
 ## Local Development
 
@@ -12,7 +12,8 @@ npm run dev
 기본 개발 서버:
 
 - Client: `http://127.0.0.1:5175`
-- API server: `http://127.0.0.1:3002`
+
+연습 기능은 브라우저에서 실행됩니다. `npm run test:practice`로 추첨, 작성 복원, 복사 형식을 검증할 수 있습니다.
 
 개발/PWA 실행 중 생성될 수 있는 `dev-dist/`는 service worker 관련 개발 산출물이며 Git 관리 대상이 아닙니다.
 
@@ -24,23 +25,47 @@ npx vite --host 0.0.0.0 --port 5176 --strictPort
 
 그다음 모바일 브라우저에서 `http://<PC_LAN_IP>:5176`으로 접속합니다.
 
-## Environment Variables
+저장된 리딩은 브라우저와 주소(호스트·포트)별로 보관됩니다. 같은 기기에서 이어 쓰려면 같은 주소로 접속하세요. 모바일에서 LAN의 HTTP 주소로 접속할 때 자동 복사가 제한되면 화면에 표시되는 텍스트를 복사하세요.
+
+설치형 PWA를 로컬에서 점검하려면 `npm run build` 후 `npm run preview`를 실행하고 터미널에 표시된 주소로 접속합니다. 업데이트가 표시되지 않으면 온라인 상태에서 앱을 다시 열거나 새로고침하세요.
+
+## 기존 v1 평가 서버 설정
+
+아래 서버 설정과 평가 관련 명령은 보존된 v1 평가 코드용입니다. 2.0 연습 화면에는 환경변수가 필요하지 않습니다.
 
 `.env.example`을 `.env.local`로 복사한 뒤 필요한 값을 채웁니다.
 
 ```bash
 DEEPSEEK_API_KEY=
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_MODEL=deepseek-flash
+AI_PROVIDER=gemini
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.6-flash
+OPENAI_API_KEY=
+OPENAI_MODEL=
 VITE_USE_MOCK=false
 ```
 
 환경변수 설명:
 
-- `DEEPSEEK_API_KEY`: 서버에서 DeepSeek Chat Completions API를 호출할 때 사용합니다. Vercel Production/Preview 환경변수에 설정합니다.
-- `DEEPSEEK_MODEL`: 선택값입니다. 비워두면 기본값 `deepseek-chat`을 사용합니다.
-- `VITE_USE_MOCK`: `true`이면 브라우저에서 mock evaluator를 사용합니다. 실제 AI 채점을 쓰려면 Vercel에 `false`로 설정합니다.
+- `AI_PROVIDER`는 운영 평가의 서버 기본값을 선택합니다. `gemini`, `openai`, `deepseek`를 지원합니다. 개발 화면의 모델 선택은 해당 요청에 적용됩니다.
+- Gemini는 `GEMINI_API_KEY`를 사용합니다. `GEMINI_MODEL`에 `gemini-3.6-flash` 또는 `gemini-3.1-pro-preview`를 설정할 수 있습니다.
+- OpenAI는 `OPENAI_API_KEY`와 JSON 모드를 지원하는 Chat Completions 모델을 `OPENAI_MODEL`에 지정해야 합니다.
+- DeepSeek는 `DEEPSEEK_API_KEY`를 사용하며, `DEEPSEEK_MODEL`을 비워두면 `deepseek-flash`를 사용합니다. 기존 환경에 `deepseek-chat`이 지정되어 있으면 공식 지원 ID로 갱신합니다. [DeepSeek API 모델](https://api-docs.deepseek.com/)
+- `VITE_USE_MOCK`은 `true`일 때 브라우저에서 mock evaluator를 사용합니다. 실제 AI 채점은 `false`로 설정해야 합니다.
 
-주의: DeepSeek API 키는 클라이언트용 `VITE_` 환경변수로 배포하지 마세요. 실제 AI 호출은 `/api/evaluate` 서버 함수에서 처리합니다.
+모든 API 키는 서버 환경변수로 설정합니다. 실제 AI 호출은 `/api/evaluate`에서 처리합니다.
+
+## 평가 회귀 검증
+
+```powershell
+node --import tsx --test scripts/test-semantic-evaluation.ts
+node --import tsx scripts/compare-tarot-evaluation.ts legacy
+node --import tsx scripts/compare-tarot-evaluation.ts legacy gemini-pro gemini-flash openai deepseek --jobs=2 | Out-File -Encoding utf8 reports/ai-evaluation-comparison.json
+node --import tsx scripts/compare-tarot-evaluation.ts --blind=reports/ai-evaluation-comparison.json
+```
+
+비교 스크립트는 합성 답변 40개를 사용합니다. 실모델 실행에는 해당 Provider 키가 필요합니다. `--case=S7-`로 카드나 사례 ID를 좁히고, `--repeat=3`으로 점수 변동을 측정할 수 있습니다. `--blind`는 이미 저장된 결과에서 모델 이름을 가린 채 검수 ID와 평가를 출력합니다. [평가 진단과 검수 기준](reports/ai-evaluation-diagnosis.md)
 
 ## Build
 
@@ -224,18 +249,7 @@ Vercel에서 Git repository를 Import한 뒤 아래 설정을 사용합니다.
 - Output Directory: `dist`
 - Install Command: `npm install`
 
-필수 환경변수:
-
-```bash
-DEEPSEEK_API_KEY=<your-deepseek-api-key>
-VITE_USE_MOCK=false
-```
-
-선택 환경변수:
-
-```bash
-DEEPSEEK_MODEL=deepseek-chat
-```
+Vercel Production/Preview에 `AI_PROVIDER`와 선택한 Provider의 서버 키를 설정합니다. 실제 채점에는 프런트엔드 빌드에 `VITE_USE_MOCK=false`가 필요합니다. 개별 모델 설정은 [Environment Variables](#environment-variables)를 참고하세요.
 
 `vercel.json`에는 `/api/*`를 제외한 모든 경로를 `index.html`로 보내는 SPA fallback rewrite가 포함되어 있습니다.
 

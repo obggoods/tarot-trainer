@@ -17,7 +17,7 @@ export default defineConfig({
       manifest: {
         name: "Tarot Trainer",
         short_name: "Tarot",
-        description: "Practice Rider-Waite tarot reading with guided feedback.",
+        description: "Practice Rider–Waite–Smith tarot readings.",
         lang: "ko",
         start_url: "/",
         scope: "/",
@@ -75,13 +75,6 @@ export default defineConfig({
               },
             },
           },
-          {
-            urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
-            handler: "NetworkOnly",
-            options: {
-              cacheName: "tarot-api",
-            },
-          },
         ],
       },
       devOptions: {
@@ -89,12 +82,4 @@ export default defineConfig({
       },
     }),
   ],
-  server: {
-    proxy: {
-      "/api": {
-        target: "http://127.0.0.1:3002",
-        changeOrigin: true,
-      },
-    },
-  },
 });

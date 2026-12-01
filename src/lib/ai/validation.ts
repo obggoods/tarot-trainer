@@ -1,6 +1,6 @@
 import { PROMPT_VERSION } from "./prompt/feedbackPrompt";
 import { hasInternalLeak, sanitizeText } from "./evaluationSanitizer";
-import type { AnalysisResult, PipelineSelfCheck } from "./types";
+import type { AnalysisResult, CompactEvaluation, PipelineSelfCheck } from "./types";
 import type { EvaluationResult } from "../../types/tarot";
 
 export function parseEvaluationJson(rawText: string): EvaluationResult | null {
@@ -11,19 +11,32 @@ export function parseEvaluationJson(rawText: string): EvaluationResult | null {
   }
 }
 
-export function parseCorrectionJson(rawText: string): { traditional_correction: string } | null {
+export function parseCompactEvaluationJson(rawText: string): CompactEvaluation | null {
   try {
-    const candidate = JSON.parse(extractStrictJson(rawText)) as { traditional_correction?: unknown };
-    if (Object.keys(candidate).some((key) => key !== "traditional_correction")) return null;
-    if (typeof candidate.traditional_correction !== "string") return null;
+    const candidate = JSON.parse(extractStrictJson(rawText)) as Partial<CompactEvaluation>;
+    const keys = ["strengths", "improvements", "traditionalReading", "improvedAnswer"];
+    if (Object.keys(candidate).length !== keys.length || Object.keys(candidate).some((key) => !keys.includes(key))) return null;
+    if (!keys.every((key) => isString(candidate[key as keyof CompactEvaluation]))) return null;
 
-    const correction = sanitizeText(candidate.traditional_correction);
-    if (!isValidCorrection(correction)) return null;
-
-    return { traditional_correction: correction };
+    const evaluation = {
+      strengths: sanitizeText(candidate.strengths),
+      improvements: sanitizeText(candidate.improvements),
+      traditionalReading: sanitizeText(candidate.traditionalReading),
+      improvedAnswer: sanitizeText(candidate.improvedAnswer),
+    };
+    return Object.values(evaluation).every(isValidCompactField) ? evaluation : null;
   } catch {
     return null;
   }
+}
+
+export function compactEvaluationFromLegacy(evaluation: EvaluationResult): CompactEvaluation {
+  return {
+    strengths: evaluation.strengths[0] ?? "질문에 답하려는 방향은 좋았습니다.",
+    improvements: evaluation.differences[0] ?? evaluation.missing_points[0] ?? "질문에 필요한 핵심 조건을 더 구체적으로 연결해보세요.",
+    traditionalReading: evaluation.traditional_correction,
+    improvedAnswer: evaluation.model_answer,
+  };
 }
 
 export function normalizeEvaluationResult(value: unknown): EvaluationResult | null {
@@ -231,9 +244,8 @@ function extractStrictJson(rawText: string) {
   return trimmed;
 }
 
-function isValidCorrection(value: string) {
+function isValidCompactField(value: string) {
   if (!value.trim()) return false;
-  if (value.trim().length < 40) return false;
   if (hasInternalLeak(value)) return false;
   if (/```|#{1,6}\s|^\s*[-*]\s/m.test(value)) return false;
   return true;

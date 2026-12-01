@@ -1,4 +1,5 @@
 import type { CardOrientationMeaning, EvaluationResult, TarotCard, TarotQuestion } from "../../types/tarot";
+import type { AiTokenUsage, PromptSectionProfile } from "./tokenUsage";
 
 export type EvaluationInput = {
   card: TarotCard;
@@ -42,6 +43,26 @@ export type AnalysisResult = {
 };
 
 export type Evaluator = (input: EvaluationInput) => Promise<EvaluationResult> | EvaluationResult;
+
+export type CompactEvaluation = {
+  strengths: string;
+  improvements: string;
+  traditionalReading: string;
+  improvedAnswer: string;
+};
+
+export type AiProvider = "gemini" | "deepseek" | "openai";
+
+export function isAiProvider(value: unknown): value is AiProvider {
+  return value === "gemini" || value === "deepseek" || value === "openai";
+}
+
+export type AiEvaluationResult = {
+  evaluation: EvaluationResult;
+  compactEvaluation: CompactEvaluation | null;
+  usage: AiTokenUsage | null;
+  promptProfile: PromptSectionProfile | null;
+};
 
 export type PipelineSelfCheck = {
   directlyAnswersQuestion?: "YES" | "NO";

@@ -1,19 +1,20 @@
 import { evaluateWithMock } from "./mockEvaluator";
 import { sanitizeEvaluationForDisplay } from "./evaluationSanitizer";
 import { evaluateWithServer } from "./serverEvaluator";
-import type { EvaluationInput } from "./types";
-import type { EvaluationResult } from "../../types/tarot";
+import type { AiEvaluationResult, AiProvider, EvaluationInput } from "./types";
 
-export async function evaluateAnswer(input: EvaluationInput): Promise<EvaluationResult> {
+export async function evaluateAnswer(input: EvaluationInput, provider?: AiProvider): Promise<AiEvaluationResult> {
   if (shouldUseMock()) {
-    return sanitizeEvaluationForDisplay(evaluateWithMock(input));
+    const evaluation = sanitizeEvaluationForDisplay(evaluateWithMock(input));
+    return { evaluation, compactEvaluation: null, usage: null, promptProfile: null };
   }
 
   try {
-    return sanitizeEvaluationForDisplay(await evaluateWithServer(input));
+    const result = await evaluateWithServer(input, provider);
+    return result.evaluation.assessment ? result : { ...result, evaluation: sanitizeEvaluationForDisplay(result.evaluation) };
   } catch (error) {
-    console.warn("AI evaluator failed. Falling back to mock evaluator.", error);
-    return sanitizeEvaluationForDisplay(evaluateWithMock(input));
+    console.warn("AI evaluator failed.", error instanceof Error ? error.message : "unknown error");
+    throw error;
   }
 }
 

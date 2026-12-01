@@ -7,6 +7,55 @@ type HintComposerInput = {
   meaning: CardOrientationMeaning;
 };
 
+export function composeLearningHints({ question, card, meaning }: HintComposerInput): [string, string, string] {
+  if (question.hints) {
+    return [question.hints.focus, question.hints.traditionalClue, question.hints.applicationGuide];
+  }
+  const contextKey = question.question_type === "current_state" ? "current" : question.question_type === "action" ? "advice" : "warning";
+  const context = meaning.question_contexts?.[question.category]?.[contextKey] ?? meaning.question_contexts?.[question.category]?.default;
+  const focus = context?.selected_meaning ?? meaning.must_include[0] ?? meaning.keywords[0] ?? card.meta.name_ko;
+  const issue = context?.concrete_checks?.[0] ?? categoryHintFocus(question.category);
+  const check = context?.concrete_checks?.[1] ?? categoryHintCheck(question.category);
+  const orientation = question.orientation === "reversed" ? "역방향" : "정방향";
+  return [
+    limitHint(`${question.position}에서는 ${issue}, ${question.category === "love" ? "상대의 실제 행동" : "현재 드러난 조건"}을 나누어 살펴보세요.`, 120),
+    limitHint(`${card.meta.name_ko} ${orientation}의 핵심은 ${focus}입니다. 이 방향으로 읽어보세요.`, 140),
+    limitHint(`‘${check}’${objectParticle(check)} 실제 상황에서 확인한다면, 어떤 장면을 근거로 들 수 있을까요?`, 160),
+  ];
+}
+
+function categoryHintFocus(category: TarotCategory) {
+  const values: Partial<Record<TarotCategory, string>> = { general: "첫 행동의 기준", career: "현재 선택의 방향", business: "역할과 운영 구조", love: "상대의 실제 행동", relationship: "역할과 책임", reunion: "대화의 조건", money: "수입과 지출", health: "몸과 생활의 변화" };
+  return values[category] ?? "현재 드러난 상황";
+}
+
+function categoryHintCheck(category: TarotCategory) {
+  const values: Partial<Record<TarotCategory, string>> = { general: "다음 행동의 근거", career: "준비한 행동", business: "역할 분담", love: "대화의 흐름", relationship: "약속의 이행", reunion: "연락의 목적", money: "현금 흐름", health: "생활 리듬" };
+  return values[category] ?? "확인된 사실";
+}
+
+function composeLearningHintsLegacy({ question, card, meaning }: HintComposerInput): [string, string, string] {
+  const context = meaning.question_contexts?.[question.category]?.[question.orientation];
+  const focus = context?.selected_meaning ?? meaning.keywords[0] ?? card.meta.name_ko;
+  const issue = context?.real_world_issues?.[0];
+  const caution = context?.bad_readings?.[0] ?? meaning.warning ?? meaning.common_mistakes?.[0];
+  const direction = question.orientation === "reversed"
+    ? `${card.meta.name_ko} 역방향은 ${meaning.keywords.slice(0, 2).join(", ")}처럼 핵심 에너지가 막히거나 어긋난 장면을 살펴보게 합니다.`
+    : `${card.meta.name_ko} 정방향은 ${meaning.keywords.slice(0, 2).join(", ")}처럼 핵심 에너지가 살아나는 장면을 살펴보게 합니다.`;
+
+  return [
+    limitHint(`${question.position}에서 무엇을 묻는지 좁혀보세요. ${issue ?? `“${question.question}”에서 ${focus}가 어떤 역할을 하는지 먼저 생각해보세요.`}`),
+    limitHint(direction),
+    limitHint(`${caution ?? `카드의 가능성과 부담을 함께 살펴보세요.`} 이 차이를 질문의 상황에 연결해보세요.`),
+  ];
+}
+
+function limitHint(value: string, maxLength = 180) {
+  return value.length <= maxLength ? value : `${value.slice(0, maxLength - 3)}...`;
+}
+
+void composeLearningHintsLegacy;
+
 const categoryCheckFallbacks: Partial<Record<TarotCategory, string[]>> = {
   health: ["수면 상태", "피로 누적", "감정 기복", "업무 부담", "휴식 가능 시간"],
   love: ["상대의 현재 태도", "내 감정의 기준", "관계 속도", "반복되는 대화 패턴", "실제로 확인된 행동"],
