@@ -116,6 +116,15 @@ function sequence(...values: number[]) {
   return () => values[index++] ?? 0;
 }
 
+test("both previously sparse spreads have at least five distinct general situations", () => {
+  for (const spread of ["timeline", "relationship"] as const) {
+    const pool = questionsForOptions({ ...defaultOptions, spread });
+    assert.ok(pool.length >= 5, spread);
+    assert.equal(new Set(pool.map(({ persona }) => persona.background)).size, pool.length);
+    assert.ok(pool.every(({ focus }) => !focus));
+  }
+});
+
 test("risk and prerequisite questions stay out of predictive spreads", () => {
   const ids = new Set(["reunion_consult_001", "reunion_consult_003", "business_consult_003", "money_consult_003"]);
   for (const spread of ["timeline", "relationship", "development"] as const) {

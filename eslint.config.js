@@ -27,7 +27,7 @@ export default [
     },
   },
   {
-    files: ["server/**/*.ts", "api/**/*.ts", "scripts/**/*.ts", "vite.config.ts"],
+    files: ["scripts/**/*.ts", "vite.config.ts"],
     languageOptions: {
       globals: { ...globals.node, ...globals.es2022 },
     },

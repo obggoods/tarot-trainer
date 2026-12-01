@@ -106,4 +106,44 @@ export const practiceQuestions: PracticeQuestion[] = [
     persona: { age: "30대", background: "성과가 잘 보이는 새 프로젝트 제안을 받았습니다. 참여하려면 6개월간 진행해 온 기존 프로젝트를 중도에 인계해야 합니다.", concern: "성장 기회를 잡으면서도 기존 동료와의 신뢰를 지키고 싶습니다." },
     text: "지금 프로젝트를 마치는 경우와 새 프로젝트로 옮기는 경우, 각각 어떤 대가를 감수해야 제 선택을 납득할 수 있을까요?",
   },
+  {
+    id: "practice-team-transition", category: "career", difficulty: "intermediate", kind: "flow",
+    persona: { age: "30대", background: "오랫동안 해 온 실무를 동료에게 넘기고 신입 교육을 맡기 시작했습니다. 이전 팀에서 하던 방식과 새 역할에서 기대하는 방식이 다릅니다.", concern: "이전 경험을 어떻게 살려 새 역할에 적응할지 고민합니다." },
+    text: "예전 실무 경험이 지금 교육 역할에 어떤 영향을 주고 있고, 이대로 적응해 가면 어떤 변화가 생길까요?",
+  },
+  {
+    id: "practice-seasonal-cafe", category: "business", difficulty: "intermediate", kind: "flow",
+    persona: { age: "40대", background: "작년에는 관광객이 작은 카페의 주 고객이었습니다. 요즘은 이웃 단골이 늘어 평일 영업과 메뉴 구성을 바꾸고 있습니다.", concern: "바뀐 손님층에 맞춘 운영이 앞으로 어떻게 자리 잡을지 궁금합니다." },
+    text: "작년의 관광객 중심 운영에서 동네 단골 중심으로 바뀌고 있어요. 지금의 변화가 이어지면 앞으로 가게 운영은 어떤 흐름을 탈까요?",
+  },
+  {
+    id: "practice-freelance-buffer", category: "money", difficulty: "intermediate", kind: "flow",
+    persona: { age: "30대", background: "예전에는 프로젝트 대금에 맞춰 그달 생활비를 썼습니다. 최근 정기 계약을 하나 확보해 수입 일부를 따로 모으기 시작했습니다.", concern: "새로운 저축 습관이 불규칙한 나머지 수입을 감당하는 데 어떤 영향을 줄지 생각합니다." },
+    text: "들어온 만큼 쓰던 때부터 지금처럼 생활비를 따로 모으기까지 무엇이 달라졌고, 이 습관을 이어가면 제 돈 관리가 어떻게 바뀔까요?",
+  },
+  {
+    id: "practice-return-to-drawing", category: "self_exploration", difficulty: "beginner", kind: "flow",
+    persona: { age: "20대", background: "평가를 신경 쓰느라 그림을 오래 쉬었습니다. 최근 지인과 매주 짧게 스케치하며 다시 재미를 느끼고 있습니다.", concern: "예전 부담이 지금의 창작과 앞으로의 습관에 어떤 영향을 미칠지 궁금합니다." },
+    text: "예전에 그림을 그만뒀던 이유가 지금 다시 그리는 데 어떤 영향을 주고 있을까요? 지금처럼 조금씩 그리면 제 태도도 달라질까요?",
+  },
+  {
+    id: "practice-long-distance-closeness", category: "love", difficulty: "intermediate", kind: "relationship",
+    persona: { age: "20대", background: "장거리 연애를 시작한 뒤 자신은 전화할 시간을 정하고 싶지만, 연인은 시간을 정하면 부담스럽다고 말합니다.", concern: "서로 원하는 연락 방식이 다른 상황에서 관계의 흐름을 이해하고 싶습니다." },
+    text: "저는 통화 약속이 있어야 안심되고 상대는 약속을 정하면 부담스럽대요. 각자 어떤 마음인지, 지금 방식이 이어지면 우리 사이가 어떻게 흘러갈까요?",
+  },
+  {
+    id: "practice-friends-and-favors", category: "relationship", difficulty: "beginner", kind: "relationship",
+    persona: { age: "30대", background: "가까운 친구가 이사나 병원 방문 때 자주 도움을 청합니다. 친구는 고마움을 표현하지만 자신은 선뜻 거절하기 어려워 점점 지칩니다.", concern: "부탁을 주고받는 방식이 우정에 어떤 영향을 주는지 살펴보고 싶습니다." },
+    text: "친구를 돕고 싶은 마음도 있지만 부탁이 계속되니 지쳐요. 저는 왜 거절이 어렵고, 친구는 이 관계를 어떻게 받아들이고 있을 수 있을까요?",
+  },
+  {
+    id: "practice-reunion-different-intentions", category: "reunion", difficulty: "intermediate", kind: "relationship",
+    persona: { age: "30대", background: "헤어진 연인이 함께 쓰던 물건을 돌려주러 오면서 가끔 안부를 나누자고 했습니다. 자신은 다시 만나고 싶은지, 친한 사이로 지내고 싶은지 헷갈립니다.", concern: "같은 연락에 두 사람이 기대하는 바와 관계 변화의 가능성을 구분하고 싶습니다." },
+    text: "헤어진 뒤 안부를 나누자는 말에 마음이 복잡해요. 이 연락에 제가 바라는 것과 상대가 기대할 수 있는 것은 어떻게 다르고, 앞으로 어떤 관계로 이어질 수 있을까요?",
+  },
+  {
+    id: "practice-new-connection-pace", category: "new_connection", difficulty: "beginner", kind: "relationship",
+    persona: { age: "40대", background: "동호회에서 만난 사람과 두 번 따로 만났습니다. 자신은 조금 더 자주 보고 싶지만, 상대는 자연스럽게 시간을 두고 알아가고 싶다고 했습니다.", concern: "만남의 속도가 다른 두 사람이 무엇을 원하는지 알고 싶습니다." },
+    text: "저는 더 자주 만나 보고 싶고 상대는 천천히 알아가자고 해요. 서로 편안함을 느끼는 방식이 어떻게 다르고, 이 만남은 어떤 흐름을 탈 수 있을까요?",
+  },
 ];
